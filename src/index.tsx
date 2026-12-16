@@ -14,6 +14,11 @@ app.get("/", async (c) => {
     return c.text("Invalid feed URL", 400)
   }
   url.hash = ""
+  let data = await _getFeed(url)
+  return c.render(<Feed data={data} url={feed} />)
+})
+
+async function _getFeed(url: URL) {
   let cached = await env.DB.prepare(
     "SELECT content FROM feeds WHERE url = ? AND julianday(fetched_at) > julianday('now', '-1 hour')",
   )
@@ -31,8 +36,8 @@ app.get("/", async (c) => {
       .run()
       .catch((error: unknown) => console.error("Feed cache error", error))
   }
-  return c.render(<Feed data={data} url={feed} />)
-})
+  return data
+}
 
 async function _fetchFeed(url: URL) {
   let response = await fetch(url.href)
