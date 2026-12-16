@@ -2,42 +2,45 @@ let app = new Hono()
 app.use(jsxRenderer(Layout))
 app.get("/", async (c) => {
   let feed = c.req.query("feed")
-  if (feed) {
-    let url = URL.parse(feed)
-    if (!url || !["http:", "https:"].includes(url.protocol)) {
-      return c.text("Invalid feed URL", 400)
-    }
-    let response = await fetch(url.href)
-    if (!response.ok) {
-      return c.text("Failed to fetch feed", 502)
-    }
-    let content = await response.text()
-    try {
-      parseFeed(content)
-    } catch (error: unknown) {
-      let feedErrors = [DetectError, MalformedError, ParseError]
-      if (feedErrors.some((type) => error instanceof type)) {
-        return c.text("Failed to parse feed", 502)
-      }
-      throw error
-    }
+  if (!feed) {
+    return c.render(<></>)
   }
-  return c.render(
-    <>
-      <h1>rss.aspiz.uk</h1>
-      <form method="get" action="/">
-        <label>
-          Feed URL <input type="url" name="feed" value={feed} required />
-        </label>
-        <button type="submit">Set feed</button>
-      </form>
-    </>,
-  )
+  let url = URL.parse(feed)
+  if (!url || !["http:", "https:"].includes(url.protocol)) {
+    return c.text("Invalid feed URL", 400)
+  }
+  return c.json(await _loadFeed(url))
 })
+
+async function _loadFeed(url: URL) {
+  return _parseFeedOrThrow(await _fetchFeed(url)).feed
+}
+
+async function _fetchFeed(url: URL) {
+  let response = await fetch(url.href)
+  if (!response.ok) {
+    throw new HTTPException(502, {message: "Failed to fetch feed"})
+  }
+  return response.text()
+}
+
+function _parseFeedOrThrow(content: string) {
+  try {
+    return parseFeed(content)
+  } catch (error: unknown) {
+    let feedErrors = [DetectError, MalformedError, ParseError]
+    if (feedErrors.some((type) => error instanceof type)) {
+      throw new HTTPException(502, {message: "Failed to parse feed", cause: error})
+    }
+    throw error
+  }
+}
+
 export default app
 
 import {DetectError, MalformedError, ParseError, parseFeed} from "feedsmith"
 import {Hono} from "hono"
+import {HTTPException} from "hono/http-exception"
 import {jsxRenderer} from "hono/jsx-renderer"
 
 import {Layout} from "@/components/Layout"
