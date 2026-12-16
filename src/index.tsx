@@ -1,3 +1,5 @@
+let CUTOFF_DAYS = 30
+
 let app = new Hono()
 app.use(jsxRenderer())
 app.get("/", async (c) => {
@@ -20,10 +22,12 @@ app.get("/", async (c) => {
     urls.push(url)
   }
   let results = await Promise.all(urls.map(_loadFeedWithCache))
-  let entries = results.flatMap((result) => result.entries)
-  entries.sort(
-    (a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity),
-  )
+  let now = new Date(Date.now())
+  let cutoff = datefns.subDays(now, CUTOFF_DAYS)
+  let entries = results
+    .flatMap((result) => result.entries)
+    .filter(({date}) => date && date >= cutoff && date <= now)
+    .sort((a, b) => Number(b.date) - Number(a.date))
   let titles = results.map((result, i) => result.title ?? feeds[i])
   let title = results.length === 1 ? titles[0] : "Newsfeed"
   let description =
@@ -74,6 +78,7 @@ async function _fetchFeedContent(url: URL) {
 export default app
 
 import {env} from "cloudflare:workers"
+import * as datefns from "date-fns"
 import {Hono} from "hono"
 import {HTTPException} from "hono/http-exception"
 import {jsxRenderer} from "hono/jsx-renderer"

@@ -37,11 +37,14 @@ it("fetches the decoded feed URL once and renders the cached feed", async () => 
   expect(fetch).toHaveBeenCalledOnce()
 })
 
-it("merges entries newest first with undated entries last", async () => {
+it("renders only the last 30 days of entries, newest first", async () => {
+  using _now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2025-01-31T00:00:00Z"))
   using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
     if (url === "https://example.com/atom") {
       return new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
         <entry><title>Undated</title></entry>
+        <entry><title>Expired</title><published>2024-12-31T23:59:59Z</published></entry>
+        <entry><title>Future</title><published>2025-02-01T00:00:00Z</published></entry>
         <entry><title>Oldest</title><published>2025-01-01T00:00:00Z</published></entry>
         <entry><title>Newest</title><updated>2025-01-03T00:00:00Z</updated></entry>
       </feed>`)
@@ -53,7 +56,9 @@ it("merges entries newest first with undated entries last", async () => {
   let response = await app.request(
     "/?feed=https://example.com/atom;https://example.com/mixed-rss",
   )
-  expect(await response.text()).toMatch(/Newest.*Middle.*Oldest.*Undated/s)
+  let html = await response.text()
+  expect(html).toMatch(/Newest.*Middle.*Oldest/s)
+  expect(html).not.toMatch(/Undated|Expired|Future/)
 })
 
 it("caches all feeds and lists their titles under Newsfeed", async () => {
@@ -112,10 +117,11 @@ it("renders the Atom heading as plain text even when the feed has links", async 
 })
 
 it("decodes HTML entities in Atom entry titles while escaping markup", async () => {
+  let updated = `<updated>${new Date().toISOString()}</updated>`
   using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
-      <entry><title type="html">A &amp;amp; B &amp;lt;b&amp;gt;</title></entry>
-      <entry><title><![CDATA[Rock &amp; Roll]]></title></entry>
+      <entry>${updated}<title type="html">A &amp;amp; B &amp;lt;b&amp;gt;</title></entry>
+      <entry>${updated}<title><![CDATA[Rock &amp; Roll]]></title></entry>
     </feed>`),
   )
   let response = await app.request("/?feed=https://example.com/entities")
@@ -125,11 +131,12 @@ it("decodes HTML entities in Atom entry titles while escaping markup", async () 
 })
 
 it("shows a byline only when the entry has an author", async () => {
+  let updated = `<updated>${new Date().toISOString()}</updated>`
   using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
-      <entry><title>Post</title><link href="https://blog.example.com/post"/></entry>
-      <entry><title>No link</title></entry>
-      <entry><author><name>Ada</name></author></entry>
+      <entry>${updated}<title>Post</title><link href="https://blog.example.com/post"/></entry>
+      <entry>${updated}<title>No link</title></entry>
+      <entry>${updated}<author><name>Ada</name></author></entry>
     </feed>`),
   )
   let response = await app.request("/?feed=https://feeds.example.com/authors")
