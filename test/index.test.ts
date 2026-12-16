@@ -156,6 +156,8 @@ it("shows a byline only when the entry has an author", async () => {
     'Post</a> <span class="feed-entry__hostname">— blog.example.com</span>',
   )
   expect(html.match(/class="feed-entry__hostname"/g)).toHaveLength(1)
+  expect(html.match(/class="feed-entry__favicon"/g)).toHaveLength(1)
+  expect(html).toContain("https://www.google.com/s2/favicons?domain=blog.example.com")
   expect(html.match(/class="feed-entry__author"/g)).toHaveLength(1)
   expect(html).toContain("by Ada")
 })

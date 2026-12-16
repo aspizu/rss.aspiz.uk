@@ -10,6 +10,20 @@ export function FeedEntry({
   date?: Date
 }) {
   let hostname = link && URL.parse(link)?.hostname
+  let favicon = null
+  if (hostname) {
+    favicon = (
+      <img
+        class="feed-entry__favicon"
+        src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=32`}
+        alt=""
+        width="16"
+        height="16"
+        loading="lazy"
+        referrerpolicy="no-referrer"
+      />
+    )
+  }
   let timestamp = null
   if (published) {
     timestamp = (
@@ -21,6 +35,7 @@ export function FeedEntry({
   return (
     <div class="feed-entry">
       <a class="feed-entry__title" href={link}>
+        {favicon}
         {title}
       </a>{" "}
       {hostname && <span class="feed-entry__hostname">— {hostname}</span>}
