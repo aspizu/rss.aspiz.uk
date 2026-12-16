@@ -2,10 +2,10 @@ it("serves the HTML home page", async () => {
   let response = await exports.default.fetch("https://rss.aspiz.uk/")
   expect(response.status).toBe(200)
   expect(response.headers.get("content-type")).toContain("text/html")
-  expect(await response.text()).toContain("<h1>rss.aspiz.uk</h1>")
+  expect(await response.text()).toContain("<title>rss.aspiz.uk</title>")
 })
 
-it("fetches the decoded feed URL and accepts RSS", async () => {
+it("fetches the decoded feed URL and returns parsed RSS as JSON", async () => {
   using fetch = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(
@@ -18,7 +18,8 @@ it("fetches the decoded feed URL and accepts RSS", async () => {
   let response = await app.request(url.href)
   expect(fetch).toHaveBeenCalledWith("https://example.com/rss?a=1&b=2")
   expect(response.status).toBe(200)
-  expect(await response.text()).toContain('value="https://example.com/rss?a=1&amp;b=2"')
+  expect(response.headers.get("content-type")).toContain("application/json")
+  expect(await response.json()).toEqual({title: "Example"})
 })
 
 it("rejects unparseable feeds", async () => {
