@@ -1,10 +1,10 @@
-export function Layout({children}: PropsWithChildren) {
+export function Layout({title, children}: PropsWithChildren<{title: string}>) {
   return (
     <html lang="en">
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <title>rss.aspiz.uk</title>
+        <title>{title}</title>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="stylesheet" href="/style.css" />
       </head>

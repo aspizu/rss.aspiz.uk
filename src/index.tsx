@@ -1,15 +1,25 @@
 let app = new Hono()
-app.use(jsxRenderer(Layout))
+app.use(jsxRenderer())
 app.get("/", async (c) => {
   let feed = c.req.query("feed")
   if (!feed) {
-    return c.render(<></>)
+    return c.render(
+      <Layout title="Really Stupid Shit">
+        <Homepage />
+      </Layout>,
+    )
   }
   let url = URL.parse(feed)
   if (!url || !["http:", "https:"].includes(url.protocol)) {
     return c.text("Invalid feed URL", 400)
   }
-  return c.json(await _loadFeed(url))
+  let {title} = await _loadFeed(url)
+  let pageTitle = typeof title === "string" ? title : title?.value
+  return c.render(
+    <Layout title={pageTitle ?? feed}>
+      <Feed />
+    </Layout>,
+  )
 })
 
 async function _loadFeed(url: URL) {
@@ -43,4 +53,6 @@ import {Hono} from "hono"
 import {HTTPException} from "hono/http-exception"
 import {jsxRenderer} from "hono/jsx-renderer"
 
+import {Feed} from "@/components/Feed"
+import {Homepage} from "@/components/Homepage"
 import {Layout} from "@/components/Layout"
