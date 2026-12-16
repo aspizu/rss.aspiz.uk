@@ -3,6 +3,11 @@
   font-family: system-ui, sans-serif;
 }
 
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .feed-entry {
   margin-bottom: 16px;
 }
