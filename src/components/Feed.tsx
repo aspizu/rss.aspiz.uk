@@ -1,17 +1,4 @@
-function _parseFeedOrThrow(content: string) {
-  try {
-    return parseFeed(content)
-  } catch (error: unknown) {
-    let feedErrors = [DetectError, MalformedError, ParseError]
-    if (feedErrors.some((type) => error instanceof type)) {
-      throw new HTTPException(502, {message: "Failed to parse feed", cause: error})
-    }
-    throw error
-  }
-}
-
-export function Feed({content, url}: {content: string; url: string}) {
-  let data = _parseFeedOrThrow(content).feed
+export function Feed({data, url}: {data: AnyFeed["feed"]; url: string}) {
   let title = (typeof data.title === "string" ? data.title : data.title?.value) ?? url
   let description = "description" in data ? data.description : undefined
   let subtitle = "subtitle" in data ? data.subtitle?.value : description
@@ -25,8 +12,7 @@ export function Feed({content, url}: {content: string; url: string}) {
   )
 }
 
-import {DetectError, MalformedError, ParseError, parseFeed} from "feedsmith"
-import {HTTPException} from "hono/http-exception"
+import type {AnyFeed} from "feedsmith"
 
 import {FeedEntry} from "@/components/FeedEntry"
 import {Layout} from "@/components/Layout"

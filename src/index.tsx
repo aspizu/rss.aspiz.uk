@@ -13,8 +13,25 @@ app.get("/", async (c) => {
   if (!url || !["http:", "https:"].includes(url.protocol)) {
     return c.text("Invalid feed URL", 400)
   }
-  let content = await _fetchFeed(url)
-  return c.render(<Feed content={content} url={feed} />)
+  url.hash = ""
+  let cached = await env.DB.prepare(
+    "SELECT content FROM feeds WHERE url = ? AND julianday(fetched_at) > julianday('now', '-1 hour')",
+  )
+    .bind(url.href)
+    .first<string>("content")
+    .catch((error: unknown) => {
+      console.error("Feed cache error", error)
+      return null
+    })
+  let content = cached ?? (await _fetchFeed(url))
+  let data = _parseFeedOrThrow(content)
+  if (cached === null) {
+    await env.DB.prepare("INSERT OR REPLACE INTO feeds (url, content) VALUES (?, ?)")
+      .bind(url.href, content)
+      .run()
+      .catch((error: unknown) => console.error("Feed cache error", error))
+  }
+  return c.render(<Feed data={data} url={feed} />)
 })
 
 async function _fetchFeed(url: URL) {
@@ -25,8 +42,22 @@ async function _fetchFeed(url: URL) {
   return response.text()
 }
 
+function _parseFeedOrThrow(content: string) {
+  try {
+    return parseFeed(content).feed
+  } catch (error: unknown) {
+    let feedErrors = [DetectError, MalformedError, ParseError]
+    if (feedErrors.some((type) => error instanceof type)) {
+      throw new HTTPException(502, {message: "Failed to parse feed", cause: error})
+    }
+    throw error
+  }
+}
+
 export default app
 
+import {env} from "cloudflare:workers"
+import {DetectError, MalformedError, ParseError, parseFeed} from "feedsmith"
 import {Hono} from "hono"
 import {HTTPException} from "hono/http-exception"
 import {jsxRenderer} from "hono/jsx-renderer"

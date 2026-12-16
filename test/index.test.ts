@@ -1,3 +1,11 @@
+declare module "vitest" {
+  interface ProvidedContext {
+    migrations: D1Migration[]
+  }
+}
+
+beforeAll(() => applyD1Migrations(env.DB, inject("migrations")))
+
 it("serves the HTML home page", async () => {
   let response = await exports.default.fetch("https://rss.aspiz.uk/")
   expect(response.status).toBe(200)
@@ -5,7 +13,7 @@ it("serves the HTML home page", async () => {
   expect(await response.text()).toContain("<title>Really Stupid Shit</title>")
 })
 
-it("fetches the decoded feed URL and renders the feed title and subtitle", async () => {
+it("fetches the decoded feed URL once and renders the cached feed", async () => {
   using fetch = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(
@@ -23,6 +31,36 @@ it("fetches the decoded feed URL and renders the feed title and subtitle", async
   expect(html).toContain("<title>Example</title>")
   expect(html).toContain("<h2>Example</h2>")
   expect(html).toContain("<p>Updates</p>")
+
+  let cached = await app.request(url.href)
+  expect(await cached.text()).toBe(html)
+  expect(fetch).toHaveBeenCalledOnce()
+})
+
+it("refreshes and caches a feed when it reaches one hour old", async () => {
+  let feed = "https://example.com/updates"
+  let old = '<rss version="2.0"><channel><title>Old</title></channel></rss>'
+  await env.DB.prepare("INSERT INTO feeds (url, content, fetched_at) VALUES (?, ?, ?)")
+    .bind(feed, old, datefns.subMinutes(new Date(), 59).toISOString())
+    .run()
+  let content = '<rss version="2.0"><channel><title>New</title></channel></rss>'
+  using fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(content))
+  let fresh = await app.request(`/?feed=${feed}`)
+  expect(await fresh.text()).toContain("<h2>Old</h2>")
+  expect(fetch).not.toHaveBeenCalled()
+
+  await env.DB.prepare("UPDATE feeds SET fetched_at = ? WHERE url = ?")
+    .bind(datefns.subHours(new Date(), 1).toISOString(), feed)
+    .run()
+  let response = await app.request(`/?feed=${feed}`)
+  expect(await response.text()).toContain("<h2>New</h2>")
+  let fetchedAt = await env.DB.prepare("SELECT fetched_at FROM feeds WHERE url = ?")
+    .bind(feed)
+    .first<string>("fetched_at")
+  expect(fetchedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/)
+  let cached = await app.request(`/?feed=${feed}`)
+  expect(await cached.text()).toContain("<h2>New</h2>")
+  expect(fetch).toHaveBeenCalledOnce()
 })
 
 it("renders the Atom heading as plain text even when the feed has links", async () => {
@@ -44,9 +82,16 @@ it("rejects unparseable feeds", async () => {
   let response = await app.request("/?feed=https://example.com/rss")
   expect(fetch).toHaveBeenCalledOnce()
   expect(response.status).toBe(502)
+  let cached = await env.DB.prepare("SELECT content FROM feeds WHERE url = ?")
+    .bind("https://example.com/rss")
+    .first()
+  expect(cached).toBeNull()
 })
 
-import {exports} from "cloudflare:workers"
-import {expect, it, vi} from "vitest"
+import type {D1Migration} from "cloudflare:test"
+import {applyD1Migrations} from "cloudflare:test"
+import {env, exports} from "cloudflare:workers"
+import * as datefns from "date-fns"
+import {beforeAll, expect, inject, it, vi} from "vitest"
 
 import app from "../src/index"
