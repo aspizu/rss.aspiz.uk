@@ -12,11 +12,13 @@ pre {
   margin-bottom: 16px;
 }
 
-.feed-entry__title {
+.feed-entry__title,
+.feed-entry__hostname {
   font-size: 18px;
   font-weight: bold;
 }
 
+.feed-entry__hostname,
 .feed-entry__details {
   color: gray;
 }

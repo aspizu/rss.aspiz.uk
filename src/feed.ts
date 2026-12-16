@@ -10,16 +10,13 @@ type Entry =
   | RdfFeed.Item<string>
   | JsonFeed.Item<string>
 
-function _normalizeEntry(entry: Entry, feedUrl: URL) {
+function _normalizeEntry(entry: Entry) {
   let title = typeof entry.title === "string" ? entry.title : entry.title?.value
   let link =
     ("links" in entry ? entry.links?.[0]?.href : undefined) ??
     ("link" in entry ? entry.link : undefined) ??
     ("url" in entry ? entry.url : undefined)
-  let author = "authors" in entry ? entry.authors?.[0]?.name : undefined
-  if (!author?.trim()) {
-    author = URL.parse(link ?? "", feedUrl)?.hostname || feedUrl.hostname
-  }
+  let author = "authors" in entry ? entry.authors?.[0]?.name?.trim() : undefined
   return {title: decodeHTML(title ?? ""), link, author, date: _entryDate(entry)}
 }
 
@@ -34,15 +31,15 @@ function _entryDate(entry: Entry) {
   )
 }
 
-function _normalizeEntries(feed: AnyFeed["feed"], feedUrl: URL) {
+function _normalizeEntries(feed: AnyFeed["feed"]) {
   let entries =
     ("entries" in feed ? feed.entries : undefined) ??
     ("items" in feed ? feed.items : undefined) ??
     []
-  return entries.map((entry) => _normalizeEntry(entry, feedUrl))
+  return entries.map(_normalizeEntry)
 }
 
-export function parseAndNormalizeFeed(content: string, feedUrl: URL) {
+export function parseAndNormalizeFeed(content: string) {
   let feed
   try {
     feed = parseFeed(content).feed
@@ -60,7 +57,7 @@ export function parseAndNormalizeFeed(content: string, feedUrl: URL) {
   } else if ("subtitle" in feed) {
     description = feed.subtitle?.value
   }
-  return {title, description, entries: _normalizeEntries(feed, feedUrl)}
+  return {title, description, entries: _normalizeEntries(feed)}
 }
 
 import {decodeHTML} from "entities"

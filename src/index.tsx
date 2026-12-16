@@ -53,7 +53,7 @@ async function _loadFeedWithCache(url: URL) {
       return null
     })
   let content = cached ?? (await _fetchFeedContent(url))
-  let data = parseAndNormalizeFeed(content, url)
+  let data = parseAndNormalizeFeed(content)
   if (cached === null) {
     await env.DB.prepare("INSERT OR REPLACE INTO feeds (url, content) VALUES (?, ?)")
       .bind(url.href, content)

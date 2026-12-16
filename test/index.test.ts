@@ -124,18 +124,21 @@ it("decodes HTML entities in Atom entry titles while escaping markup", async () 
   expect(html).toContain("Rock &amp; Roll")
 })
 
-it("uses the entry or feed hostname when the author is missing", async () => {
+it("shows a byline only when the entry has an author", async () => {
   using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
-      <entry><link href="https://blog.example.com/post"/></entry>
+      <entry><title>Post</title><link href="https://blog.example.com/post"/></entry>
       <entry><title>No link</title></entry>
       <entry><author><name>Ada</name></author></entry>
     </feed>`),
   )
   let response = await app.request("/?feed=https://feeds.example.com/authors")
   let html = await response.text()
-  expect(html).toContain("by blog.example.com")
-  expect(html).toContain("by feeds.example.com")
+  expect(html).toContain(
+    'Post</a> <span class="feed-entry__hostname">— blog.example.com</span>',
+  )
+  expect(html.match(/class="feed-entry__hostname"/g)).toHaveLength(1)
+  expect(html.match(/class="feed-entry__author"/g)).toHaveLength(1)
   expect(html).toContain("by Ada")
 })
 
