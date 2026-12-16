@@ -13,11 +13,23 @@ app.get("/", async (c) => {
   if (!url || !["http:", "https:"].includes(url.protocol)) {
     return c.text("Invalid feed URL", 400)
   }
-  let {title} = await _loadFeed(url)
-  let pageTitle = typeof title === "string" ? title : title?.value
+  let data = await _loadFeed(url)
+  let title = (typeof data.title === "string" ? data.title : data.title?.value) ?? feed
+  let atom = "atom" in data ? data.atom : undefined
+  let links = "links" in data ? data.links : atom?.links
+  let href = links?.find((link) => link.rel === "self")?.href
+  let self = href ? URL.parse(href, url) : null
+  let description = "description" in data ? data.description : undefined
+  let subtitle = "subtitle" in data ? data.subtitle?.value : description
   return c.render(
-    <Layout title={pageTitle ?? feed}>
-      <Feed />
+    <Layout title={title}>
+      <Feed
+        title={title}
+        subtitle={subtitle}
+        href={
+          self && ["http:", "https:"].includes(self.protocol) ? self.href : undefined
+        }
+      />
     </Layout>,
   )
 })
