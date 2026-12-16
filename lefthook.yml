@@ -1,0 +1,14 @@
+pre-commit:
+  jobs:
+    - name: format
+      glob: "*.{css,js,ts,tsx,json,md,yml,yaml}"
+      run: pnpm run format --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+    - name: lint
+      glob: "*.{js,ts,tsx}"
+      run: pnpm run lint {staged_files}
+
+pre-push:
+  jobs:
+    - name: typecheck
+      run: pnpm run typecheck
