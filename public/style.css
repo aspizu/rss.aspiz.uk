@@ -2,3 +2,16 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
 }
+
+.feed-entry {
+  margin-bottom: 16px;
+}
+
+.feed-entry__title {
+  font-size: 18px;
+  font-weight: bold;
+}
+
+.feed-entry__details {
+  color: darkgray;
+}

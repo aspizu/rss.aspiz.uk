@@ -1,21 +1,3 @@
-function Feed({content, url}: {content: string; url: string}) {
-  let data = _parseFeedOrThrow(content).feed
-  let title = (typeof data.title === "string" ? data.title : data.title?.value) ?? url
-  let description = "description" in data ? data.description : undefined
-  let subtitle = "subtitle" in data ? data.subtitle?.value : description
-  let atom = "atom" in data ? data.atom : undefined
-  let links = "links" in data ? data.links : atom?.links
-  let href = links?.find((link) => link.rel === "self")?.href
-  let self = href ? URL.parse(href, url) : null
-  let link = self && ["http:", "https:"].includes(self.protocol) ? self.href : undefined
-  return (
-    <Layout title={title}>
-      <h1>{link ? <a href={link}>{title}</a> : title}</h1>
-      {subtitle && <h2>{subtitle}</h2>}
-    </Layout>
-  )
-}
-
 function _parseFeedOrThrow(content: string) {
   try {
     return parseFeed(content)
@@ -28,9 +10,23 @@ function _parseFeedOrThrow(content: string) {
   }
 }
 
-export {Feed}
+export function Feed({content, url}: {content: string; url: string}) {
+  let data = _parseFeedOrThrow(content).feed
+  let title = (typeof data.title === "string" ? data.title : data.title?.value) ?? url
+  let description = "description" in data ? data.description : undefined
+  let subtitle = "subtitle" in data ? data.subtitle?.value : description
+  return (
+    <Layout title={title}>
+      <h2>{title}</h2>
+      {subtitle && <p>{subtitle}</p>}
+      <hr />
+      {"entries" in data && data.entries?.map((entry) => <FeedEntry entry={entry} />)}
+    </Layout>
+  )
+}
 
 import {DetectError, MalformedError, ParseError, parseFeed} from "feedsmith"
 import {HTTPException} from "hono/http-exception"
 
+import {FeedEntry} from "@/components/FeedEntry"
 import {Layout} from "@/components/Layout"
