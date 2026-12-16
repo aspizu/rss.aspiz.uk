@@ -21,11 +21,11 @@ it("fetches the decoded feed URL and renders the feed title and subtitle", async
   expect(response.headers.get("content-type")).toContain("text/html")
   let html = await response.text()
   expect(html).toContain("<title>Example</title>")
-  expect(html).toContain("<h1>Example</h1>")
-  expect(html).toContain("<h2>Updates</h2>")
+  expect(html).toContain("<h2>Example</h2>")
+  expect(html).toContain("<p>Updates</p>")
 })
 
-it("links the heading to the Atom self URL", async () => {
+it("renders the Atom heading as plain text even when the feed has links", async () => {
   using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
     new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
     <title>Example</title>
@@ -34,9 +34,7 @@ it("links the heading to the Atom self URL", async () => {
   </feed>`),
   )
   let response = await app.request("/?feed=https://example.com/feed")
-  expect(await response.text()).toContain(
-    '<h1><a href="https://example.com/atom">Example</a></h1>',
-  )
+  expect(await response.text()).toContain("<h2>Example</h2>")
 })
 
 it("rejects unparseable feeds", async () => {
