@@ -37,6 +37,42 @@ it("fetches the decoded feed URL once and renders the cached feed", async () => 
   expect(fetch).toHaveBeenCalledOnce()
 })
 
+it("merges entries newest first with undated entries last", async () => {
+  using _fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    if (url === "https://example.com/atom") {
+      return new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
+        <entry><title>Undated</title></entry>
+        <entry><title>Oldest</title><published>2025-01-01T00:00:00Z</published></entry>
+        <entry><title>Newest</title><updated>2025-01-03T00:00:00Z</updated></entry>
+      </feed>`)
+    }
+    return new Response(`<rss version="2.0"><channel>
+      <item><title>Middle</title><pubDate>Thu, 02 Jan 2025 00:00:00 GMT</pubDate></item>
+    </channel></rss>`)
+  })
+  let response = await app.request(
+    "/?feed=https://example.com/atom;https://example.com/mixed-rss",
+  )
+  expect(await response.text()).toMatch(/Newest.*Middle.*Oldest.*Undated/s)
+})
+
+it("caches all feeds and lists their titles under Newsfeed", async () => {
+  using fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    let title = url === "https://example.com/first" ? "First" : "Second"
+    return new Response(
+      `<rss version="2.0"><channel><title>${title}</title></channel></rss>`,
+    )
+  })
+  let url = "/?feed=https://example.com/first;https://example.com/second"
+  let html = await (await app.request(url)).text()
+  expect(html).toContain("<title>Newsfeed</title>")
+  expect(html).toContain("<h2>Newsfeed</h2>")
+  expect(html).toContain("<p>First and Second.</p>")
+  expect(fetch).toHaveBeenCalledWith("https://example.com/second")
+  expect(await (await app.request(url)).text()).toBe(html)
+  expect(fetch).toHaveBeenCalledTimes(2)
+})
+
 it("refreshes and caches a feed when it reaches one hour old", async () => {
   let feed = "https://example.com/updates"
   let old = '<rss version="2.0"><channel><title>Old</title></channel></rss>'
@@ -86,6 +122,21 @@ it("decodes HTML entities in Atom entry titles while escaping markup", async () 
   let html = await response.text()
   expect(html).toContain("A &amp; B &lt;b&gt;")
   expect(html).toContain("Rock &amp; Roll")
+})
+
+it("uses the entry or feed hostname when the author is missing", async () => {
+  using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><link href="https://blog.example.com/post"/></entry>
+      <entry><title>No link</title></entry>
+      <entry><author><name>Ada</name></author></entry>
+    </feed>`),
+  )
+  let response = await app.request("/?feed=https://feeds.example.com/authors")
+  let html = await response.text()
+  expect(html).toContain("by blog.example.com")
+  expect(html).toContain("by feeds.example.com")
+  expect(html).toContain("by Ada")
 })
 
 it("rejects unparseable feeds", async () => {

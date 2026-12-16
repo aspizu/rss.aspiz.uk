@@ -9,16 +9,40 @@ app.get("/", async (c) => {
       </Layout>,
     )
   }
-  let url = URL.parse(feed)
-  if (!url || !["http:", "https:"].includes(url.protocol)) {
-    return c.text("Invalid feed URL", 400)
+  let feeds = feed.split(";")
+  let urls: URL[] = []
+  for (let value of feeds) {
+    let url = URL.parse(value)
+    if (!url || !["http:", "https:"].includes(url.protocol)) {
+      return c.text("Invalid feed URL", 400)
+    }
+    url.hash = ""
+    urls.push(url)
   }
-  url.hash = ""
-  let data = await _getFeed(url)
-  return c.render(<Feed data={data} url={feed} />)
+  let results = await Promise.all(urls.map(_loadFeedWithCache))
+  let entries = results.flatMap((result) => result.entries)
+  entries.sort(
+    (a, b) => (b.date?.getTime() ?? -Infinity) - (a.date?.getTime() ?? -Infinity),
+  )
+  let titles = results.map((result, i) => result.title ?? feeds[i])
+  let title = results.length === 1 ? titles[0] : "Newsfeed"
+  let description =
+    results.length === 1
+      ? results[0].description
+      : `${new Intl.ListFormat("en-US").format(titles)}.`
+  return c.render(
+    <Layout title={title}>
+      <h2>{title}</h2>
+      {description && <p>{description}</p>}
+      <hr />
+      {entries.map((entry) => (
+        <FeedEntry {...entry} />
+      ))}
+    </Layout>,
+  )
 })
 
-async function _getFeed(url: URL) {
+async function _loadFeedWithCache(url: URL) {
   let cached = await env.DB.prepare(
     "SELECT content FROM feeds WHERE url = ? AND julianday(fetched_at) > julianday('now', '-1 hour')",
   )
@@ -28,8 +52,8 @@ async function _getFeed(url: URL) {
       console.error("Feed cache error", error)
       return null
     })
-  let content = cached ?? (await _fetchFeed(url))
-  let data = _parseFeedOrThrow(content)
+  let content = cached ?? (await _fetchFeedContent(url))
+  let data = parseAndNormalizeFeed(content, url)
   if (cached === null) {
     await env.DB.prepare("INSERT OR REPLACE INTO feeds (url, content) VALUES (?, ?)")
       .bind(url.href, content)
@@ -39,7 +63,7 @@ async function _getFeed(url: URL) {
   return data
 }
 
-async function _fetchFeed(url: URL) {
+async function _fetchFeedContent(url: URL) {
   let response = await fetch(url.href)
   if (!response.ok) {
     throw new HTTPException(502, {message: "Failed to fetch feed"})
@@ -47,26 +71,14 @@ async function _fetchFeed(url: URL) {
   return response.text()
 }
 
-function _parseFeedOrThrow(content: string) {
-  try {
-    return parseFeed(content).feed
-  } catch (error: unknown) {
-    let feedErrors = [DetectError, MalformedError, ParseError]
-    if (feedErrors.some((type) => error instanceof type)) {
-      throw new HTTPException(502, {message: "Failed to parse feed", cause: error})
-    }
-    throw error
-  }
-}
-
 export default app
 
 import {env} from "cloudflare:workers"
-import {DetectError, MalformedError, ParseError, parseFeed} from "feedsmith"
 import {Hono} from "hono"
 import {HTTPException} from "hono/http-exception"
 import {jsxRenderer} from "hono/jsx-renderer"
 
-import {Feed} from "@/components/Feed"
+import {FeedEntry} from "@/components/FeedEntry"
 import {Homepage} from "@/components/Homepage"
 import {Layout} from "@/components/Layout"
+import {parseAndNormalizeFeed} from "@/feed"
