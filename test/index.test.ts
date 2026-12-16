@@ -53,13 +53,24 @@ it("renders only the last 30 days of entries, newest first", async () => {
       <item><title>Middle</title><pubDate>Thu, 02 Jan 2025 00:00:00 GMT</pubDate></item>
     </channel></rss>`)
   })
-  let response = await app.request(
-    "/?feed=https://example.com/atom;https://example.com/mixed-rss",
-  )
+  let url = "/?feed=https://example.com/atom;https://example.com/mixed-rss"
+  let response = await app.request(url)
   let html = await response.text()
   expect(html).toMatch(/Newest.*Middle.*Oldest/s)
   expect(html).not.toMatch(/Undated|Expired|Future/)
+
+  let recent = await (await app.request(`${url}&since=29d`)).text()
+  expect(recent).toMatch(/Newest.*Middle/s)
+  expect(recent).not.toContain("Oldest")
 })
+
+it.each(["", "0d", "-1d", "1.5d", "7", "7h", "999999999d"])(
+  "rejects invalid since %j",
+  async (value) => {
+    let response = await app.request(`/?feed=https://example.com/rss&since=${value}`)
+    expect(response.status).toBe(400)
+  },
+)
 
 it("caches all feeds and lists their titles under Newsfeed", async () => {
   using fetch = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {

@@ -1,5 +1,3 @@
-let CUTOFF_DAYS = 30
-
 let app = new Hono()
 app.use(jsxRenderer())
 app.get("/", async (c) => {
@@ -10,6 +8,16 @@ app.get("/", async (c) => {
         <Homepage />
       </Layout>,
     )
+  }
+  let since = c.req.query("since") ?? "30d"
+  let isPositiveDayCount = /^[1-9]\d*d$/.test(since)
+  if (!isPositiveDayCount) {
+    return c.text("Expected since in whole days, e.g. 7d", 400)
+  }
+  let now = new Date(Date.now())
+  let cutoff = datefns.subDays(now, Number(since.slice(0, -1)))
+  if (!datefns.isValid(cutoff)) {
+    return c.text("Since is out of range", 400)
   }
   let feeds = feed.split(";")
   let urls: URL[] = []
@@ -22,8 +30,6 @@ app.get("/", async (c) => {
     urls.push(url)
   }
   let results = await Promise.all(urls.map(_loadFeedWithCache))
-  let now = new Date(Date.now())
-  let cutoff = datefns.subDays(now, CUTOFF_DAYS)
   let entries = results
     .flatMap((result) => result.entries)
     .filter(({date}) => date && date >= cutoff && date <= now)
