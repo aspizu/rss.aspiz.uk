@@ -13,5 +13,18 @@
 }
 
 .feed-entry__details {
-  color: darkgray;
+  color: gray;
+}
+
+a {
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+hr {
+  border: 0;
+  border-bottom: 1px solid gray;
 }
