@@ -75,6 +75,19 @@ it("renders the Atom heading as plain text even when the feed has links", async 
   expect(await response.text()).toContain("<h2>Example</h2>")
 })
 
+it("decodes HTML entities in Atom entry titles while escaping markup", async () => {
+  using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><title type="html">A &amp;amp; B &amp;lt;b&amp;gt;</title></entry>
+      <entry><title><![CDATA[Rock &amp; Roll]]></title></entry>
+    </feed>`),
+  )
+  let response = await app.request("/?feed=https://example.com/entities")
+  let html = await response.text()
+  expect(html).toContain("A &amp; B &lt;b&gt;")
+  expect(html).toContain("Rock &amp; Roll")
+})
+
 it("rejects unparseable feeds", async () => {
   using fetch = vi
     .spyOn(globalThis, "fetch")

@@ -13,7 +13,7 @@ export function FeedEntry({entry}: {entry: AtomFeed.Entry<string>}) {
   return (
     <div class="feed-entry">
       <a class="feed-entry__title" href={link?.href}>
-        {entry.title?.value}
+        {decodeHTML(entry.title?.value ?? "")}
       </a>
       <div class="feed-entry__details">
         {author && <span class="feed-entry__author">by {author.name}</span>} {timestamp}
@@ -23,4 +23,5 @@ export function FeedEntry({entry}: {entry: AtomFeed.Entry<string>}) {
 }
 
 import * as datefns from "date-fns"
+import {decodeHTML} from "entities"
 import type {AtomFeed} from "feedsmith"
