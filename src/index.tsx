@@ -1,15 +1,5 @@
 let app = new Hono()
 app.use(jsxRenderer())
-app.get("/starred", (c) =>
-  c.render(
-    <Layout title="Starred">
-      <h2>Starred</h2>
-      <hr />
-      <div id="starred"></div>
-    </Layout>,
-  ),
-)
-
 app.get("/", async (c) => {
   let feed = c.req.query("feed")
   if (!feed) {
@@ -42,8 +32,8 @@ app.get("/", async (c) => {
   let results = await Promise.all(urls.map(_loadFeedWithCache))
   let entries = results
     .flatMap((result) => result.entries)
-    .filter(({date}) => date && date >= cutoff && date <= now)
-    .sort((a, b) => Number(b.date) - Number(a.date))
+    .filter(({date}) => date >= cutoff && date <= now)
+    .sort((a, b) => b.date.getTime() - a.date.getTime())
   let titles = results.map((result, i) => result.title ?? feeds[i])
   let title = results.length === 1 ? titles[0] : "Newsfeed"
   let description =
@@ -54,7 +44,6 @@ app.get("/", async (c) => {
     <Layout title={title}>
       <h2>{title}</h2>
       {description && <p>{description}</p>}
-      <a href="/starred">Starred</a>
       <hr />
       {entries.map((entry) => (
         <FeedEntry {...entry} />
@@ -74,7 +63,7 @@ async function _loadFeedWithCache(url: URL) {
       return null
     })
   let content = cached ?? (await _fetchFeedContent(url))
-  let data = parseAndNormalizeFeed(content)
+  let data = parseAndNormalizeFeed(content, url)
   if (cached === null) {
     await env.DB.prepare("INSERT OR REPLACE INTO feeds (url, content) VALUES (?, ?)")
       .bind(url.href, content)
@@ -85,11 +74,15 @@ async function _loadFeedWithCache(url: URL) {
 }
 
 async function _fetchFeedContent(url: URL) {
-  let response = await fetch(url.href)
-  if (!response.ok) {
-    throw new HTTPException(502, {message: "Failed to fetch feed"})
+  try {
+    let response = await fetch(url.href)
+    if (!response.ok) {
+      throw new Error(`Upstream HTTP ${response.status}`)
+    }
+    return await response.text()
+  } catch (cause) {
+    throw new HTTPException(502, {message: "Failed to fetch feed", cause})
   }
-  return response.text()
 }
 
 export default app

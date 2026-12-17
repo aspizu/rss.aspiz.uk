@@ -1,21 +1,13 @@
-export function FeedEntry({
-  title,
-  link,
-  author,
-  date: published,
-}: {
-  title: string
-  link?: string
-  author?: string
-  date?: Date
-}) {
-  let hostname = link && URL.parse(link)?.hostname
+function EntryTitle({title, link}: Pick<FeedItem, "title" | "link">) {
+  if (!link) {
+    return <span class="feed-entry__title">{title}</span>
+  }
   let favicon = null
-  if (hostname) {
+  if (link.hostname) {
     favicon = (
       <img
         class="feed-entry__favicon"
-        src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=32`}
+        src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(link.hostname)}&sz=32`}
         alt=""
         width="16"
         height="16"
@@ -24,26 +16,29 @@ export function FeedEntry({
       />
     )
   }
-  let timestamp = null
-  if (published) {
-    timestamp = (
-      <time class="feed-entry__published" datetime={published.toISOString()}>
-        {datefns.formatDistanceToNow(published)} ago
-      </time>
-    )
-  }
+  return (
+    <a class="feed-entry__title" href={link.href}>
+      {favicon}
+      {title}
+    </a>
+  )
+}
+
+export function FeedEntry({title, link, author, date}: FeedItem) {
   return (
     <div class="feed-entry">
-      <a class="feed-entry__title" href={link}>
-        {favicon}
-        {title}
-      </a>{" "}
-      {hostname && <span class="feed-entry__hostname">— {hostname}</span>}
+      <EntryTitle title={title} link={link} />{" "}
+      {link?.hostname && <span class="feed-entry__hostname">— {link.hostname}</span>}
       <div class="feed-entry__details">
-        {author && <span class="feed-entry__author">by {author}</span>} {timestamp}{" "}
+        {author && <span class="feed-entry__author">by {author} </span>}
+        <time datetime={date.toISOString()}>
+          {datefns.formatDistanceToNow(date)} ago
+        </time>
       </div>
     </div>
   )
 }
 
 import * as datefns from "date-fns"
+
+import type {FeedItem} from "@/feed"

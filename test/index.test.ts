@@ -13,14 +13,6 @@ it("serves the HTML home page", async () => {
   expect(await response.text()).toContain("<title>Really Stupid Shit</title>")
 })
 
-it("serves an empty starred list for the client to populate", async () => {
-  let response = await app.request("/starred")
-  expect(response.status).toBe(200)
-  let html = await response.text()
-  expect(html).toContain('<div id="starred"></div>')
-  expect(html).toContain('src="/script.js"')
-})
-
 it("fetches the decoded feed URL once and renders the cached feed", async () => {
   using fetch = vi
     .spyOn(globalThis, "fetch")
@@ -168,6 +160,27 @@ it("shows a byline only when the entry has an author", async () => {
   expect(html).toContain("https://www.google.com/s2/favicons?domain=blog.example.com")
   expect(html.match(/class="feed-entry__author"/g)).toHaveLength(1)
   expect(html).toContain("by Ada")
+})
+
+it("resolves relative links against the feed URL", async () => {
+  let updated = new Date().toISOString()
+  using _fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(`<feed xmlns="http://www.w3.org/2005/Atom">
+      <entry><updated>${updated}</updated><title>Local</title><link href="post"/></entry>
+    </feed>`),
+  )
+  let response = await app.request("/?feed=https://example.com/blog/feed")
+  let html = await response.text()
+  expect(html).toContain('href="https://example.com/blog/post"')
+})
+
+it("returns a gateway error when the feed is unreachable", async () => {
+  using _fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockRejectedValue(new TypeError("offline"))
+  let response = await app.request("/?feed=https://example.com/offline")
+  expect(response.status).toBe(502)
+  expect(await response.text()).toBe("Failed to fetch feed")
 })
 
 it("rejects unparseable feeds", async () => {
