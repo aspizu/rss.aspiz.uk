@@ -32,7 +32,9 @@ export function FeedEntry({title, link, author, date}: FeedItem) {
       <div class="feed-entry__details">
         {author && <span class="feed-entry__author">by {author} </span>}
         <time datetime={date.toISOString()}>
-          {datefns.formatDistanceToNow(date)} ago
+          {datefns.isAfter(date, datefns.subHours(Date.now(), 24))
+            ? "today"
+            : `${datefns.formatDistanceToNow(date)} ago`}
         </time>
       </div>
     </div>
