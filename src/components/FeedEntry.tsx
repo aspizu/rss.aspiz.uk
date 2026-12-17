@@ -40,7 +40,7 @@ export function FeedEntry({
       </a>{" "}
       {hostname && <span class="feed-entry__hostname">— {hostname}</span>}
       <div class="feed-entry__details">
-        {author && <span class="feed-entry__author">by {author}</span>} {timestamp}
+        {author && <span class="feed-entry__author">by {author}</span>} {timestamp}{" "}
       </div>
     </div>
   )

@@ -1,5 +1,15 @@
 let app = new Hono()
 app.use(jsxRenderer())
+app.get("/starred", (c) =>
+  c.render(
+    <Layout title="Starred">
+      <h2>Starred</h2>
+      <hr />
+      <div id="starred"></div>
+    </Layout>,
+  ),
+)
+
 app.get("/", async (c) => {
   let feed = c.req.query("feed")
   if (!feed) {
@@ -44,6 +54,7 @@ app.get("/", async (c) => {
     <Layout title={title}>
       <h2>{title}</h2>
       {description && <p>{description}</p>}
+      <a href="/starred">Starred</a>
       <hr />
       {entries.map((entry) => (
         <FeedEntry {...entry} />

@@ -10,6 +10,7 @@ export function Layout({title, children}: PropsWithChildren<{title: string}>) {
       </head>
       <body>
         <main>{children}</main>
+        <script type="module" src="/script.js" />
       </body>
     </html>
   )

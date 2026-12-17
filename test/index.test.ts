@@ -13,6 +13,14 @@ it("serves the HTML home page", async () => {
   expect(await response.text()).toContain("<title>Really Stupid Shit</title>")
 })
 
+it("serves an empty starred list for the client to populate", async () => {
+  let response = await app.request("/starred")
+  expect(response.status).toBe(200)
+  let html = await response.text()
+  expect(html).toContain('<div id="starred"></div>')
+  expect(html).toContain('src="/script.js"')
+})
+
 it("fetches the decoded feed URL once and renders the cached feed", async () => {
   using fetch = vi
     .spyOn(globalThis, "fetch")
