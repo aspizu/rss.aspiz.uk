@@ -3,11 +3,8 @@ on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  check:
+  format:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        script: ["format:check", lint, typecheck, test, build]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -16,9 +13,59 @@ jobs:
         with:
           runtime: node@26
           require-lockfile: true
-      - run: pnpm run "${{ matrix.script }}"
+      - run: pnpm run format:check
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v3.2.0
+        with:
+          runtime: node@26
+          require-lockfile: true
+      - run: pnpm run lint
+  typecheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v3.2.0
+        with:
+          runtime: node@26
+          require-lockfile: true
+      - run: pnpm run typecheck
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v3.2.0
+        with:
+          runtime: node@26
+          require-lockfile: true
+      - run: pnpm run test
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/setup@v3.2.0
+        with:
+          runtime: node@26
+          require-lockfile: true
+      - run: pnpm run build
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cloudflare-output
+          path: .cloudflare/output
+          include-hidden-files: true
+          if-no-files-found: error
   deploy:
-    needs: check
+    needs: [format, lint, typecheck, test, build]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency: production
@@ -30,7 +77,11 @@ jobs:
         with:
           runtime: node@26
           require-lockfile: true
-      - run: pnpm run deploy
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: cloudflare-output
+          path: .cloudflare/output
+      - run: pnpm run deploy --prebuilt
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
